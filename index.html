@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stenotype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4efe6;
+    --paper-dark: #e8e0d2;
+    --ink: #2c2416;
+    --ink-light: #6b5d4f;
+    --ink-faint: #a89a88;
+    --ink-ghost: #c9bfb1;
+    --ribbon-red: #8b2500;
+    --ribbon-blue: #1a3a5c;
+    --key-face: #e8e2d8;
+    --key-rim: #9c9284;
+    --key-shadow: #7a6f62;
+    --accent: #2d5016;
+    --accent-light: #4a7a2a;
+    --warn: #8b2500;
+    --typing-ink: #6b4400;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Courier Prime', 'Courier New', monospace;
+    background: var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 31px, var(--paper-dark) 31px, var(--paper-dark) 32px);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    position: relative;
+  }
+
+  /* paper grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 2rem;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink);
+    margin-bottom: 0.15rem;
+    letter-spacing: 0.02em;
+  }
+
+  .subtitle {
+    font-family: 'Courier Prime', monospace;
+    color: var(--ink-light);
+    font-size: 0.8rem;
+    margin-bottom: 2.5rem;
+    font-style: italic;
+    letter-spacing: 0.03em;
+  }
+
+  .chord-area { width: 620px; max-width: 90vw; text-align: center; }
+
+  .held-keys {
+    display: flex; gap: 10px; justify-content: center;
+    min-height: 68px; align-items: center; flex-wrap: wrap; margin-bottom: 1.5rem;
+  }
+
+  .key-bubble {
+    width: 44px; height: 44px;
+    background: var(--key-face);
+    border: 2px solid var(--key-rim);
+    border-bottom-width: 4px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Special Elite', 'Courier New', monospace;
+    font-size: 1.15rem; font-weight: 400;
+    color: var(--ink);
+    text-transform: uppercase;
+    box-shadow:
+      0 3px 0 var(--key-shadow),
+      0 4px 8px rgba(0,0,0,0.12),
+      inset 0 1px 0 rgba(255,255,255,0.5);
+    animation: keyStrike 0.1s ease-out;
+    transition: transform 0.05s;
+  }
+
+  .key-bubble.dupe {
+    border-color: var(--ribbon-red);
+    color: var(--ribbon-red);
+    box-shadow:
+      0 3px 0 #5c1a00,
+      0 4px 8px rgba(0,0,0,0.12),
+      inset 0 1px 0 rgba(255,255,255,0.5);
+  }
+
+  @keyframes keyStrike {
+    0% { transform: translateY(-6px) scale(0.95); opacity: 0.6; }
+    50% { transform: translateY(2px); }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+
+  .result-zone {
+    min-height: 90px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; margin-bottom: 1.5rem;
+  }
+
+  .resolved-word {
+    font-family: 'Special Elite', 'Courier New', monospace;
+    font-size: 2.8rem; font-weight: 400;
+    color: var(--ink);
+    letter-spacing: 0.06em;
+    animation: typeSlam 0.15s ease-out;
+  }
+
+  .resolved-word.fail {
+    color: var(--ribbon-red);
+    font-size: 1.8rem;
+    text-decoration: line-through;
+    text-decoration-color: var(--ribbon-red);
+  }
+
+  @keyframes typeSlam {
+    0% { transform: translateY(-4px); opacity: 0.3; }
+    60% { transform: translateY(1px); }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+
+  .candidates {
+    display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;
+    margin-top: 0.7rem;
+  }
+
+  .candidate {
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--ink-ghost);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    font-family: 'Courier Prime', monospace;
+    font-size: 1rem;
+    background: var(--paper);
+    color: var(--ink-light);
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+
+  .candidate:hover { border-color: var(--ink-light); color: var(--ink); }
+
+  .candidate .num {
+    font-weight: 700;
+    color: var(--ribbon-red);
+    margin-right: 0.25rem;
+  }
+
+  .candidate.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #f0f4ec;
+  }
+
+  .candidate.active .num { color: var(--accent); }
+
+  .input-letters {
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    margin-top: 0.5rem;
+    font-style: italic;
+  }
+
+  .output-line {
+    width: 620px; max-width: 90vw; min-height: 52px;
+    border: none;
+    border-bottom: 2px solid var(--ink);
+    border-radius: 0;
+    padding: 0.8rem 0.2rem;
+    margin-bottom: 1.5rem;
+    font-family: 'Special Elite', 'Courier New', monospace;
+    font-size: 1.25rem;
+    color: var(--ink);
+    text-align: left;
+    word-wrap: break-word;
+    background: transparent;
+    letter-spacing: 0.04em;
+    line-height: 1.6;
+  }
+
+  .output-line .word { color: var(--ink); }
+  .output-line .typing { color: var(--typing-ink); opacity: 0.7; }
+
+  .output-line .cursor {
+    animation: blink 1s step-end infinite;
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .history {
+    width: 620px; max-width: 90vw;
+    border-top: 1px solid var(--ink-ghost);
+    padding-top: 0.8rem;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+
+  .history-entry {
+    display: flex; justify-content: space-between; padding: 0.25rem 0;
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    border-bottom: 1px dotted var(--ink-ghost);
+  }
+
+  .history-entry .matched { color: var(--accent); font-weight: 700; }
+  .history-entry .no-match { color: var(--ribbon-red); }
+
+  .settings {
+    position: fixed; top: 1.2rem; right: 1.2rem;
+    background: var(--paper);
+    border: 1px solid var(--ink-ghost);
+    border-radius: 2px;
+    padding: 0.7rem 1rem;
+    font-size: 0.75rem;
+    color: var(--ink-light);
+    box-shadow: 2px 2px 0 var(--ink-ghost);
+  }
+
+  .settings label { display: block; margin-bottom: 0.3rem; }
+
+  .settings input[type=range] {
+    width: 100px;
+    vertical-align: middle;
+    accent-color: var(--ink-light);
+  }
+
+  .settings span { color: var(--ink); font-weight: 700; }
+
+  .hint {
+    position: fixed; bottom: 1.2rem;
+    color: var(--ink-faint);
+    font-size: 0.7rem;
+    text-align: center;
+    line-height: 1.6;
+    font-style: italic;
+    max-width: 640px;
+  }
+
+  /* scrollbar */
+  .history::-webkit-scrollbar { width: 4px; }
+  .history::-webkit-scrollbar-track { background: transparent; }
+  .history::-webkit-scrollbar-thumb { background: var(--ink-ghost); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<h1>Stenotype</h1>
+<p class="subtitle">chord or arpeggio short words &mdash; type long words one key at a time &mdash; space to commit</p>
+
+<div class="chord-area">
+  <div class="held-keys" id="heldKeys"></div>
+  <div class="result-zone" id="resultZone"></div>
+</div>
+
+<div class="output-line" id="outputLine"><span class="cursor">|</span></div>
+
+<div class="history" id="history"></div>
+
+<div class="settings">
+  <label>Chord window: <input type="range" id="windowSlider" min="50" max="400" value="150"> <span id="windowVal">150</span>ms</label>
+</div>
+
+<p class="hint">
+  chord: hold keys together, or sweep like an arpeggio &mdash;
+  type: press and release one by one for long words &mdash;
+  1&ndash;9: pick from matches (twice to lock) &mdash;
+  backspace: undo
+</p>
+
+<script>
+const WORDS = `the of and to in for is on that by this with you it not or be are from at as your all have new more an was we will home can us about if page my has search free but our one other do no time they site he up may what which their news out use any there see only so his when contact here who web also now help get pm view online first am been would how were me some these click its like service than find price date back top people had list name just over state year day into email two health world re next used go work last most music buy data make them should product system post her city add policy number such please support message after best then jan good video well where info rights public books high school through each links she review years order very privacy book items company read group need many user said de does set under general january mail full map reviews program life know games way days part could great united hotel real item center ebay must store travel made report off member details line terms before hotels did send right type because local those using results office car design take posted address within states area want phone dvd subject between forum family long based code show even black check special prices website index being women much sign file link open today south case project same pages uk version section own found sports house related both county photo game members power while care network down systems three total place end him without per access think north current posts big media law control water history size art since guide shop board change white text small rating rate during usa return account times sites level digital profile form events love old john main call hours image title non another why shall class cd still money quality every listing content country private little visit save tools low reply compare movies include college value article york man card jobs provide food source author press learn sale around print course job canada process teen room stock too credit point join science men west sales look english left team estate box select windows photos gay thread week note live large gallery table however june october market library really action start series model air plan human tv yes second hot cost movie forums march la better say july yahoo going medical test friend come dec server pc study cart staff san again play looking issues april never users street topic comment things working against tax person below mobile less got blog party payment login student let offers legal above recent park stores side act problem red give memory social august quote story sell options rates create key body young america field few east paper single ii age club example girls latest road gift changes night ca hard texas oct pay four poker status browse issue range seller court always result audio light write war nov offer blue groups al easy given files event release request fax china making picture needs might yet month major star areas future space hand sun cards london meeting rss become id child keep enter share similar garden schools million added listed baby energy run net popular term film stories put journal reports co try welcome central images notice head radio until cell color self council away track archive once others format least society months log safety friends sure faq trade edition cars tell further updated able having david fun already green studies close common drive several gold feb living sep called short arts lot ask display limited powered means daily beach past natural whether due et five upon period says weather mar land average done window france pro region island record direct records st costs style url front update parts aug ever early miles sound present either ago word works bill apr written talk federal hosting rules final adult tickets thing centre via cheap kids finance true minutes else mark third rock gifts europe reading topics bad tips plus auto cover usually edit videos percent fast fact unit getting global tech meet far en player lyrics often submit germany amount watch feel though bank risk thanks deals various words linux jul james weight town heart choose points error camera jun girl toys clear golf receive domain methods chapter makes loan wide beauty manager india taken sort models michael known half cases step florida simple quick none license paul friday lake whole annual later basic sony shows google church method active figure fire holiday chat enough along among death writing speed html loss face brand higher effects created oil bit yellow kingdom base near thought stuff french storage oh japan doing loans shoes entry stay nature orders africa summary turn mean growth notes agency king monday copy drug pics western income force cash overall bay river ad package seen players engine port album stop started bar views plans double dog build screen types soon lines across needed season apply someone held ny printer believe effect asked eur mind sunday casino pdf lost tour menu volume cross anyone hope silver wish inside mature role rather weeks came supply nothing certain usr running lower union jewelry dc mon com fine names robert hour gas skills six bush islands advice career rental leave british teens pre huge sat woman zip bid kind sellers middle move cable taking values coming tuesday object lesbian machine logo length nice score client ok returns capital follow sample sent shown england culture band flash ms lead george choice went fri courses hi airport foreign artist outside levels channel letter mode phones ideas fund summer allow degree button wed homes super male matter custom almost took located asian editor inn cause song cnet ltd los hp focus late fall idea rooms female inc win thomas primary cancer numbers reason tool browser spring answer voice eg purpose feature bed comes police ip cameras brown hill maps deal hold ratings chicago forms glass happy tue smith wanted thank safe unique survey prior sport ready feed animal sources mexico pa regular secure simply station round paypal option master valley thu rentals sea built blood cut improve hall larger anti earth parents nokia impact kitchen strong tel wedding ground ship owners disease tx paid italy perfect hair kit classic basis command cities william express award tree peter ensure thus wall ie el extra budget rated guides success maximum ma quite boy amazon warning wine horse vote forward flowers stars lists owner retail animals useful ways est son rule mac housing takes iii gmt bring catalog max trying mother told xml traffic joined input feet agent valid bin modern senior ireland door grand testing trial charge units instead cool normal wrote ships entire md leading metal fl fitness chinese opinion mb asia uses output funds mr greater likely develop artists java guest seems pass trust van session multi fees century skin indian prev ads mary il ring grade dating pacific pop filter mailing vehicle longer int behind panel floor german buying match default require iraq boys outdoor deep morning allows rest protein plant hit mm pool mini partner authors boards faculty parties fish mission eye string sense pack stage goods born unless richard race target except usb ability maybe ed moving brands places php pretty spain etc winter battery youth boston debt medium core break sets dance wood msn itself defined papers playing awards fee studio reader virtual device answers rent las remote dark apple le min offered theory enjoy remove aid surface minimum visual host variety isbn martin manual block agents repair fair civil steel songs fixed wrong hands finally az updates desktop classes paris ohio gets sector jersey un fat fully father saw quotes officer driver dead respect unknown mike trip pst worth mi poor teacher eyes workers farm georgia peace campus tom showing coast benefit funding devices lord grant sub agree fiction hear watches careers beyond goes led museum fan blogs wife former ten hits zone complex th cat die jack flat flow parent spanish setting dr scale stand economy highest helpful monthly frame musical angeles path chief gives kb bottom detail laws changed pet heard begin royal clean switch russian largest african guy titles justice connect bible dev cup basket applied weekly vol demand pp suite vegas na square chris advance skip diet army auction gear lee os allowed correct charles nation selling lots piece sheet firm seven older species jump cells module resort random pricing dvds motion looks fashion monitor trading forest calls whose couple giving chance vision ball ending clients actions listen discuss accept naked goal sold wind markets lowest highly appear lives leather palm patient actual stone bob perhaps persons fit tests village amateur ex met pain xbox factors coffee www buyer steve easily oral ford poster edge root au fi closed ice pink zealand balance replies shot nc initial label scott llc sec canon league waste minute bus cold chair fishing effort phase fields bag fantasy po letters motor va context install shirt apparel foot mass crime count breast ibm rd johnson sc quickly dollars claim driving surgery patch heat wild kansas miss doctor task reduce brought himself nor enable bug santa mid leader diamond israel se soft servers alone seconds jones arizona keyword flight fuel walk italian wait pocket saint rose freedom jim drugs joint premium fresh upgrade di factor growing km stream pick hearing eastern therapy entries dates signed upper serious prime samsung limit began louis steps errors shops del efforts ga ac creek ft worked urban sorted myself tours load labor admin nursing defense tags heavy covered joe guys expert protect drop solid cds became orange prevent theme rich im marine vs guitar finding ipod saying spirit ar claims mo seem affairs touch towards sa goals hire suggest branch charges serve reasons magic mount smart talking gave ones latin xp avoid manage corner rank oregon element birth virus abuse quarter tables define racing facts kong column plants faith chain avenue missing died sitemap moved houston reach mental viewed moment inch attack sorry centers opening damage lab reserve recipes cvs gamma plastic produce snow placed truth counter failure follows eu weekend dollar camp ontario des films bridge native fill owned draft chart played cc jesus readers clubs lcd wa jackson equal shirts profit leaders posters ave dj expect parking russia gone codes kinds seattle golden teams fort cm wi senate forces funny brother gene turned tried disc pattern ct boat named theatre laser earlier sponsor icon indiana harry objects ends delete evening nuclear taxes mouse signal issued brain sexual dream false da cast flower felt passed falls pic soul aids promote stated stats hawaii appears carry flag decided nj covers hr em hello designs tourism adults clips savings iv graphic atom rw binding brief ended winning eight iron script served wants void dining alert atlanta dakota tag mix disk queen vhs credits clearly fix handle sweet desk pubmed dave diego hong vice ne truck enlarge ray revenue measure votes du duty looked bear gain ocean flights experts signs lack depth iowa logged laptop vintage train exactly dry explore spa concept nearly reality forgot origin knew gaming feeds billion faster dallas bought con ups nations route broken frank alaska zoom blow battle anime speak query clip nt es equity speech wire rural shared sounds tape judge spam acid bytes cent forced fight height null zero speaker filed gb obtain bc offices remain managed pr failed roll korea banks fr secret bath aa kelly leads austin toronto theater springs andrew var perform healthy font assets injury mt joseph drivers lawyer figures married sharing portal waiting beta fail gratis banking brian toward won assist conduct calling jazz serving bags miami comics matters houses doc postal wear wales minor finish noted mom reduced physics rare spent extreme samples davis daniel bars row oz removed helps singles cycle amounts contain dual rise usd sleep mg bird brazil`.split(/\s+/);
+
+// Build anagram map: sorted-letters -> [{word, freq}]
+// Earlier position in list = higher frequency
+const anagramMap = new Map();
+for (let i = 0; i < WORDS.length; i++) {
+  const w = WORDS[i];
+  const key = w.split('').sort().join('');
+  if (!anagramMap.has(key)) anagramMap.set(key, []);
+  // avoid dupes
+  if (!anagramMap.get(key).some(e => e.word === w)) {
+    anagramMap.get(key).push({ word: w, freq: WORDS.length - i });
+  }
+}
+
+function lookup(letters) {
+  const key = letters.slice().sort().join('');
+  const entries = anagramMap.get(key);
+  if (!entries) return [];
+  return entries.map(e => e.word);
+}
+
+// --- State ---
+let heldSet = new Set();       // physically held keys
+let chordKeys = [];            // letters in current chord (may have dupes)
+let chordTimeout = null;
+let resolveTimeout = null;
+let phase = 'idle';            // idle | collecting | choosing | typing
+let candidates = [];           // words to choose from
+let chosenIndex = 0;
+let outputWords = [];          // confirmed words
+let typingBuffer = '';         // for sequential single-key typing
+let sawOverlap = false;        // did multiple keys overlap in this chord?
+let overlapStart = 0;          // timestamp when overlap began
+let sustainedOverlap = false;  // was overlap held long enough to be a chord?
+const OVERLAP_THRESHOLD = 80;  // ms — rollover typing overlaps are shorter than this
+let autoConfirmTimeout = null; // auto-confirm after 300ms
+const lockedChoices = new Map(); // sorted-key -> preferred word
+let lastPickKey = '';            // last anagram group picked from
+let lastPickWord = '';           // last word picked
+
+const heldKeysEl = document.getElementById('heldKeys');
+const resultZoneEl = document.getElementById('resultZone');
+const historyEl = document.getElementById('history');
+const outputLineEl = document.getElementById('outputLine');
+const windowSlider = document.getElementById('windowSlider');
+const windowValEl = document.getElementById('windowVal');
+
+function getWindow() { return parseInt(windowSlider.value); }
+windowSlider.addEventListener('input', () => { windowValEl.textContent = windowSlider.value; });
+
+function renderHeld() {
+  heldKeysEl.textContent = '';
+  const seen = new Set();
+  for (const k of chordKeys) {
+    const div = document.createElement('div');
+    div.className = 'key-bubble' + (seen.has(k) ? ' dupe' : '');
+    div.textContent = k;
+    heldKeysEl.appendChild(div);
+    seen.add(k);
+  }
+}
+
+function renderCandidates() {
+  resultZoneEl.textContent = '';
+
+  if (candidates.length === 0) {
+    const el = document.createElement('div');
+    el.className = 'resolved-word fail';
+    el.textContent = 'no match';
+    resultZoneEl.appendChild(el);
+    return;
+  }
+
+  if (candidates.length === 1) {
+    const el = document.createElement('div');
+    el.className = 'resolved-word';
+    el.textContent = candidates[0];
+    resultZoneEl.appendChild(el);
+    return;
+  }
+
+  // Multiple candidates — show numbered options
+  const primary = document.createElement('div');
+  primary.className = 'resolved-word';
+  primary.textContent = candidates[chosenIndex];
+  resultZoneEl.appendChild(primary);
+
+  const row = document.createElement('div');
+  row.className = 'candidates';
+  for (let i = 0; i < candidates.length && i < 9; i++) {
+    const c = document.createElement('div');
+    c.className = 'candidate' + (i === chosenIndex ? ' active' : '');
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = (i + 1) + ' ';
+    c.appendChild(num);
+    c.appendChild(document.createTextNode(candidates[i]));
+    c.addEventListener('click', () => {
+      chosenIndex = i;
+      confirmWord();
+    });
+    row.appendChild(c);
+  }
+  resultZoneEl.appendChild(row);
+
+  const hint = document.createElement('div');
+  hint.className = 'input-letters';
+  hint.textContent = 'press 1-' + Math.min(candidates.length, 9) + ' to pick';
+  resultZoneEl.appendChild(hint);
+}
+
+function renderOutput() {
+  outputLineEl.textContent = '';
+  if (outputWords.length > 0) {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.textContent = outputWords.join(' ');
+    outputLineEl.appendChild(span);
+  }
+  if (typingBuffer) {
+    if (outputWords.length > 0) outputLineEl.appendChild(document.createTextNode(' '));
+    const span = document.createElement('span');
+    span.className = 'typing';
+    span.textContent = typingBuffer;
+    outputLineEl.appendChild(span);
+  }
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  cursor.textContent = '|';
+  outputLineEl.appendChild(cursor);
+}
+
+function addHistory(input, output, matched) {
+  const div = document.createElement('div');
+  div.className = 'history-entry';
+  const inputSpan = document.createElement('span');
+  inputSpan.textContent = input;
+  div.appendChild(inputSpan);
+  const outputSpan = document.createElement('span');
+  outputSpan.className = matched ? 'matched' : 'no-match';
+  outputSpan.textContent = matched ? output : '\u2014';
+  div.appendChild(outputSpan);
+  historyEl.prepend(div);
+}
+
+function confirmWord() {
+  if (candidates.length > 0) {
+    const word = candidates[chosenIndex];
+    outputWords.push(word);
+    addHistory(chordKeys.join(''), word, true);
+  }
+  resetChord();
+  renderOutput();
+}
+
+function commitTyping() {
+  if (typingBuffer) {
+    outputWords.push(typingBuffer);
+    typingBuffer = '';
+  }
+  phase = 'idle';
+  renderOutput();
+}
+
+function resetChord() {
+  chordKeys = [];
+  candidates = [];
+  chosenIndex = 0;
+  sawOverlap = false;
+  sustainedOverlap = false;
+  overlapStart = 0;
+  phase = 'idle';
+  renderHeld();
+  resultZoneEl.textContent = '';
+}
+
+function fallbackToTyping(origCase) {
+  for (const ch of origCase) typingBuffer += ch;
+  resetChord();
+  phase = 'typing';
+  renderOutput();
+  clearTimeout(autoConfirmTimeout);
+  autoConfirmTimeout = setTimeout(() => {
+    if (typingBuffer) commitTyping();
+  }, 800);
+}
+
+function resolveChord() {
+  const letters = chordKeys.slice();
+  const origCase = chordKeys.originalCase || letters;
+
+  // No overlap, or overlap was too brief (rollover typing) → sequential typing
+  if (letters.length < 2 || !sawOverlap || !sustainedOverlap) {
+    fallbackToTyping(origCase);
+    return;
+  }
+
+  // Chord detected — try lookup
+  candidates = lookup(letters);
+
+  // No match on a real chord → dismiss (don't pollute typing buffer)
+  if (candidates.length === 0) {
+    addHistory(letters.join(''), null, false);
+    resetChord();
+    renderOutput();
+    return;
+  }
+
+  // Real chord match — clear any pending typing buffer
+  if (typingBuffer) {
+    outputWords.push(typingBuffer);
+    typingBuffer = '';
+  }
+
+  chosenIndex = 0;
+  renderHeld();
+
+  // Check if user has locked a preference for this anagram group
+  const sortedKey = letters.slice().sort().join('');
+  const locked = lockedChoices.get(sortedKey);
+  if (locked && candidates.includes(locked)) {
+    chosenIndex = candidates.indexOf(locked);
+    phase = 'choosing';
+    confirmWord();
+    return;
+  }
+
+  // If user picked from this group before, default to that choice (but still show options)
+  if (candidates.length > 1 && sortedKey === lastPickKey && candidates.includes(lastPickWord)) {
+    chosenIndex = candidates.indexOf(lastPickWord);
+  }
+
+  if (candidates.length === 1) {
+    phase = 'choosing';
+    confirmWord();
+  } else {
+    phase = 'choosing';
+    renderCandidates();
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const rawKey = e.key;
+  const k = rawKey.toLowerCase();
+
+  // --- Choosing phase: number keys instantly confirm that pick ---
+  if (phase === 'choosing') {
+    clearTimeout(autoConfirmTimeout);
+    if (rawKey >= '1' && rawKey <= '9') {
+      e.preventDefault();
+      const idx = parseInt(rawKey) - 1;
+      if (idx < candidates.length) {
+        const sortedKey = chordKeys.slice().sort().join('');
+        // Lock if same group + same word picked twice in a row
+        if (sortedKey === lastPickKey && candidates[idx] === lastPickWord) {
+          lockedChoices.set(sortedKey, candidates[idx]);
+        }
+        lastPickKey = sortedKey;
+        lastPickWord = candidates[idx];
+        chosenIndex = idx;
+        confirmWord();
+      }
+      return;
+    }
+    if (rawKey === ' ' || rawKey === 'Enter') {
+      e.preventDefault();
+      confirmWord();
+      return;
+    }
+    if (k.length === 1 && k >= 'a' && k <= 'z') {
+      confirmWord();
+      // fall through to chord/typing below
+    }
+    if (rawKey === 'Backspace') {
+      e.preventDefault();
+      resetChord();
+      return;
+    }
+  }
+
+  // --- Space: commit typing buffer or just add space ---
+  if (rawKey === ' ') {
+    e.preventDefault();
+    if (typingBuffer || phase === 'typing') {
+      commitTyping();
+    }
+    return;
+  }
+
+  // --- Punctuation: confirm any pending state, then append ---
+  if ('.,!?;:\'-"()'.includes(rawKey)) {
+    e.preventDefault();
+    if (phase === 'choosing') {
+      clearTimeout(autoConfirmTimeout);
+      confirmWord();
+    }
+    if (typingBuffer) {
+      typingBuffer += rawKey;
+    } else if (outputWords.length > 0) {
+      outputWords[outputWords.length - 1] += rawKey;
+    }
+    renderOutput();
+    return;
+  }
+
+  // --- Backspace ---
+  if (rawKey === 'Backspace') {
+    e.preventDefault();
+    if (phase === 'collecting' && chordKeys.length > 0) {
+      chordKeys.pop();
+      renderHeld();
+    } else if (typingBuffer) {
+      typingBuffer = typingBuffer.slice(0, -1);
+      if (!typingBuffer) phase = 'idle';
+      renderOutput();
+    } else if (outputWords.length > 0) {
+      outputWords.pop();
+      renderOutput();
+    }
+    return;
+  }
+
+  // --- Letter keys: chord building ---
+  if (k.length !== 1 || k < 'a' || k > 'z') return;
+  e.preventDefault();
+
+  // Cancel typing auto-commit — user is still going
+  clearTimeout(autoConfirmTimeout);
+
+  if (heldSet.has(k)) return;
+
+  // Detect overlap: if another key is already held, track it
+  if (heldSet.size > 0) {
+    if (!sawOverlap) {
+      sawOverlap = true;
+      overlapStart = performance.now();
+    }
+  }
+
+  heldSet.add(k);
+
+  // If we were typing and now keys overlap, flush typing first
+  if (phase === 'typing' && sawOverlap) {
+    commitTyping();
+  }
+
+  phase = 'collecting';
+  chordKeys.push(k);
+  // Store original case for typing mode
+  if (!chordKeys.originalCase) chordKeys.originalCase = [];
+  chordKeys.originalCase.push(rawKey);
+  renderHeld();
+
+  clearTimeout(chordTimeout);
+  clearTimeout(resolveTimeout);
+  chordTimeout = setTimeout(() => {
+    checkResolve();
+  }, getWindow());
+});
+
+document.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  heldSet.delete(k);
+
+  // When overlap ends (back to 0 or 1 key), check if it was sustained
+  if (sawOverlap && heldSet.size <= 1 && overlapStart > 0) {
+    const duration = performance.now() - overlapStart;
+    if (duration >= OVERLAP_THRESHOLD) sustainedOverlap = true;
+    overlapStart = 0;
+  }
+
+  if (phase === 'collecting') {
+    checkResolve();
+  }
+});
+
+function checkResolve() {
+  clearTimeout(resolveTimeout);
+  if (heldSet.size === 0 && chordKeys.length > 0 && phase === 'collecting') {
+    resolveTimeout = setTimeout(() => {
+      if (heldSet.size === 0 && phase === 'collecting') {
+        resolveChord();
+      }
+    }, 60);
+  }
+}
+
+window.addEventListener('blur', () => {
+  heldSet.clear();
+  if (phase === 'collecting' && chordKeys.length > 0) resolveChord();
+});
+
+renderOutput();
+</script>
+</body>
+</html>
